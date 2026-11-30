@@ -1,5 +1,11 @@
 # Release validation
 
+## 0.2.14 Beta
+
+659 backend tests and 449 frontend tests pass, with Ruff. The installed sigenergy-cloud 0.1.8 client is exercised through synthetic HTTP for authentication and reads in all five regions, including matching endpoint/header context. Setup/options/reauthentication preserve region codes and sibling settings; changing region in reauthentication still requires the same plant. Control-session binding includes AUS and existing duration limits remain enforced. See the [release notes](release-0.2.14.md).
+
+Isolated HA Test on minimum Core 2026.10.1 loaded the candidate with a synthetic entry and locked writes. Actual native setup and Cloud options schemas exposed Australia / New Zealand (AU/NZ); Chrome confirmed the native setup form and guidance. Temporary flows were cancelled, the synthetic entry disabled again and Test stopped. The real plant entry remained disabled, and no production HA changes or plant commands were performed. AU/NZ account login confirmation remains with the reporter.
+
 ## 0.2.13 Beta
 
 632 backend tests and 449 frontend tests pass, with Ruff. New regressions verify that network details are denied to non-administrators before a request and after an administrator populated the cache, while other read-only presets remain available. Credential filtering covers nested lists/dictionaries and short `pwd` aliases. Frontend tests exercise the installer warning, initially disabled replacement, explicit consent, destination-change reset and refusal to save without consent, as well as ordinary page preservation. See the [release notes](release-0.2.13.md).

@@ -59,3 +59,7 @@ Compare the `data_source` and `observed_at` attributes of TC's battery SOC senso
 ## Modbus stopped after a startup or network failure
 
 Version 0.2.11 reconnects a disconnected client before the next read, with at least 15 seconds between explicit attempts. Check TC's Modbus connection status and request trace. A transport exception exposes its class as `last_error_type` without including the host, credentials or response text. Restoring a connection never replays an uncertain write.
+
+## AU/NZ Cloud sign-in fails when APAC was selected
+
+Versions through 0.2.13 did not offer the separate AUS region. Update to 0.2.14 or later, restart HA and select **Australia / New Zealand (AU/NZ)** in **Configure → Configure Cloud**. APAC targets a different server and is not automatically changed by the update. Keep the existing integration entry and dashboards. See the [region correction steps](installation.md#cloud-region-selection).

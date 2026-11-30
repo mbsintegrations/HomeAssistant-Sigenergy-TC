@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.14 — Public Beta
+
+- Add Australia / New Zealand (AU/NZ, `aus`) to setup, Cloud configuration, reauthentication and all Cloud client/control region validation. Use the separate AUS API and matching request context.
+- Preserve saved region values and configuration. APAC accounts are not automatically moved; reauthentication still rejects a different plant.
+- Pin sigenergy-cloud 0.1.8 for AUS support without widening existing manual-control duration limits.
+- Document how to correct a previously selected APAC region while retaining existing entries and dashboards.
+
+See the [0.2.14 release notes](docs/release-0.2.14.md).
+
 ## 0.2.13 — Public Beta
 
 - Require explicit confirmation before the in-card dashboard installer replaces an occupied custom menu. Changing destination clears confirmation; existing dashboard concurrency checks and backups remain.
