@@ -105,3 +105,11 @@ test('cloud failure falls back to actual Recorder changes, never today or zero, 
 test('all energy keys have plant-wide cumulative mappings; charger device lifetimes are not substituted',()=>{
  assert.equal(Object.keys(ENERGY_COUNTERS).length,9);assert.equal(ENERGY_COUNTERS.ac_today,'ac_plant_lifetime');assert.equal(ENERGY_COUNTERS.dc_today,'dc_plant_lifetime');
 });
+
+test('a configuration change while Cloud is pending cannot change the Recorder fallback plant',async()=>{
+ const card=fixture();let rejectCloud;const requests=[];
+ card._hass.callWS=request=>{requests.push(request);if(request.type==='sigen_hybrid/history')return new Promise((resolve,reject)=>{rejectCloud=reject;});return Promise.resolve({'sensor.solar_total':[{start:time('2026-12-01'),change:1},{start:time('2026-12-02'),change:20.94}]});};
+ const pending=loadEnergyTotals(card,select('day','2026-12-02',card));
+ card._entities={solar_lifetime:'sensor.other_plant'};card._config.config_entry='other-plant';rejectCloud(Error('offline'));
+ const result=await pending;assert.deepEqual(requests[1].statistic_ids,['sensor.solar_total']);assert.equal(result.values.solar_today,20.94);
+});

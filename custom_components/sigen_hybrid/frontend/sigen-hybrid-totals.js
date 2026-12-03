@@ -118,6 +118,7 @@ export function totalsCacheKey(card,selection=totalsSelection(card)){
 
 export async function loadEnergyTotals(card,selection=totalsSelection(card)){
   const hass=card._hass;
+  const entry=card._config?.config_entry,entities={...card._entities};
   if(typeof hass?.callWS!=='function')return {values:empty(),source:'unavailable'};
   const connection=hass.connection??hass;
   let cache=connections.get(connection);if(!cache){cache=new Map();connections.set(connection,cache);}
@@ -125,17 +126,17 @@ export async function loadEnergyTotals(card,selection=totalsSelection(card)){
   if(cached&&cached.expires>clock)return cached.promise;
   const record={expires:clock+(selection.end>selection.now||selection.period==='lifetime'?900000:86400000)};
   record.promise=(async()=>{
-    if(card._config?.config_entry){
+    if(entry){
       try{
-        const remote=cloudEnergyTotals(await hass.callWS(cloudTotalsRequest(card._config.config_entry,selection)),selection);
+        const remote=cloudEnergyTotals(await hass.callWS(cloudTotalsRequest(entry,selection)),selection);
         if(Object.values(remote.values).some(finite))return remote;
       }catch{/* Read-only local fallback, using existing recorded cumulative energy. */}
     }
     if(selection.period!=='lifetime'){
-      const request=recorderTotalsRequest(selection,card._entities);
+      const request=recorderTotalsRequest(selection,entities);
       if(request.statistic_ids.length){
         try{
-          const local=recorderEnergyTotals(await hass.callWS(request),selection,card._entities);
+          const local=recorderEnergyTotals(await hass.callWS(request),selection,entities);
           if(Object.values(local.values).some(finite))return local;
         }catch{/* Keep unknown energy unknown. */}
       }
