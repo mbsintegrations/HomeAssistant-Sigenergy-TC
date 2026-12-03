@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.15 — Public Beta
+
+- Load historical Energy statistics for Day, Week, Month, Year and Lifetime, plus Month/Year production tiles and a Cloud Lifetime fallback.
+- Use measured Cloud energy buckets and verified Recorder cumulative changes, with calendar-safe boundaries, explicit commissioning coverage and no invented zeroes or power-sample totals.
+- Separate native Home load from charger energy in the flow, preserve existing live tiles and cumulative mappings, and guard caching, date changes, links and scroll position.
+
+See the [0.2.15 release notes](docs/release-0.2.15.md).
+
 ## 0.2.14 — Public Beta
 
 - Add Australia / New Zealand (AU/NZ, `aus`) to setup, Cloud configuration, reauthentication and all Cloud client/control region validation. Use the separate AUS API and matching request context.

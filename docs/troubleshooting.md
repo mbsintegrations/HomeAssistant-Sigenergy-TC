@@ -1,5 +1,11 @@
 # Troubleshooting
 
+## Energy totals missing on earlier dates
+
+Update to **0.2.15** or later, restart HA and refresh the browser/tablet or Companion App. Releases through 0.2.14 displayed historical Energy selectors without connecting them to a totals loader. Keep your existing integration and dashboard; do not reset energy baselines or remove the entry.
+
+Check the selected timezone/date and Cloud connection. Historical Day totals come from daily energy buckets, not the power chart. With local Modbus only, enable Recorder for TC's plant cumulative energy sensors and allow statistics to accumulate. Missing pre-installation history or a gap remains unavailable; a zero is shown only when measured. **Recorded from** shows shorter Cloud coverage. See [historical energy totals](user-guide.md#historical-energy-totals).
+
 | Symptom | Check |
 | --- | --- |
 | Integration not in picker | Correct `custom_components/sigen_hybrid` directory; restart; minimum HA version; installation log |

@@ -1,7 +1,7 @@
 """Integration constants."""
 
 DOMAIN = "sigen_hybrid"
-VERSION = "0.2.14"
+VERSION = "0.2.15"
 
 # Persisted region codes match the provider; APAC and AU/NZ are separate servers.
 CLOUD_REGIONS = {

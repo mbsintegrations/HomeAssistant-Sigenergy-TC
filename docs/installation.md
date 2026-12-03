@@ -12,7 +12,7 @@ Sigenergy TC is now included in the default catalogue. On **Home Assistant 2026.
 
 1. Open **Settings → Marketplace**. On first use, review and accept its community-content notice.
 2. Search for **Sigenergy TC**, then open **Sigenergy TC (Total Control)**. Use the **Integrations** filter if needed.
-3. Select **Install**, review the offered version (**0.2.14**), and confirm.
+3. Select **Install**, review the offered version (**0.2.15**), and confirm.
 4. **Restart Home Assistant** before continuing. For subsequent updates this loads the new integration code; refreshing a browser alone does not.
 5. Open **Settings → Devices & services → Add integration**, search for **Sigenergy TC**, and complete its wizard if setup did not open automatically.
 6. Choose Modbus, Cloud, or both; enter your own connection details. Select any already configured forecast sources, then review control permissions before finishing.
@@ -31,8 +31,8 @@ Your Marketplace/HACS account is separate from the plant's mySigen login. There 
 
 ## Manual installation
 
-1. Download `sigenergy-tc-0.2.14.zip` and `SHA256SUMS.txt` from the [0.2.14 Beta release](https://github.com/mbsintegrations/HomeAssistant-Sigenergy-TC/releases/tag/0.2.14).
-2. Check the download with `sha256sum -c SHA256SUMS.txt` from the download directory. On Windows, use `Get-FileHash -Algorithm SHA256 .\sigenergy-tc-0.2.14.zip` and compare it with the value in `SHA256SUMS.txt`.
+1. Download `sigenergy-tc-0.2.15.zip` and `SHA256SUMS.txt` from the [0.2.15 Beta release](https://github.com/mbsintegrations/HomeAssistant-Sigenergy-TC/releases/tag/0.2.15).
+2. Check the download with `sha256sum -c SHA256SUMS.txt` from the download directory. On Windows, use `Get-FileHash -Algorithm SHA256 .\sigenergy-tc-0.2.15.zip` and compare it with the value in `SHA256SUMS.txt`.
 3. Extract the archive. Copy its `custom_components/sigen_hybrid` directory into Home Assistant's configuration directory so that `config/custom_components/sigen_hybrid/manifest.json` exists. For an upgrade, back up the old component folder and replace it as a unit to avoid stale files.
 4. Restart HA. On a fresh install, open **Settings → Devices & services → Add integration → Sigenergy TC**. For an upgrade, keep the existing entry and reopen the dashboard.
 

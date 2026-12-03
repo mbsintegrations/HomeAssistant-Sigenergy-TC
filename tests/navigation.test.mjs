@@ -55,6 +55,47 @@ class NavigationCard {
 }
 installNavigation(NavigationCard);
 
+test('historical totals load on the visible page and stale date requests cannot replace the selected range',async()=>{
+ const card=new NavigationCard(fixture({solar_today:state(999,'kWh')},{},{config_entry:'plant'}));
+ const pending=[];card._hass.callWS=request=>new Promise(resolve=>pending.push({request,resolve}));
+ const panel={outerHTML:''},root={scrollTop:45,querySelector:selector=>selector==='[data-statistics-period]'?{closest:()=>panel}:null,querySelectorAll:()=>[]};card.shadowRoot=root;
+ card._statsSelection={period:'day',date:'2026-10-25'};const earlier=card._loadEnergyTotals();
+ card._statsSelection={period:'day',date:'2026-10-26'};const later=card._loadEnergyTotals();
+ const answer=(date,value)=>({series:[{key:'solar_energy',unit:'kWh',points:[{time:periodFor(date).start,value}]}]});
+ pending[1].resolve(answer('2026-10-26',5));await later;
+ assert.equal(statisticsValues(card,'day','2026-10-26').solar_today,5);assert.equal(root.scrollTop,45);
+ pending[0].resolve(answer('2026-10-25',20));await earlier;
+ assert.equal(statisticsValues(card,'day','2026-10-26').solar_today,5);assert.equal(statisticsValues(card,'day','2026-10-25').solar_today,null);
+ assert.equal(pending.length,2);await card._loadEnergyTotals();assert.equal(pending.length,2);
+ card._hass={...card._hass};assert.equal(statisticsValues(card,'day','2026-10-26').solar_today,null);
+ function periodFor(date){return {start:Date.parse(date==='2026-10-25'?'2026-10-24T23:00:00Z':date+'T00:00:00Z')};}
+});
+
+test('current Day keeps live counters without a history request and an unavailable historical read never borrows Today',async()=>{
+ const card=new NavigationCard(fixture({solar_today:state(999,'kWh')},{},{config_entry:'plant'}));let calls=0;
+ card._hass.callWS=async()=>{calls++;return {series:[]};};
+ card.shadowRoot={querySelector:selector=>selector==='[data-statistics-period]'?{closest:()=>null}:null,querySelectorAll:()=>[]};
+ await card._loadEnergyTotals();assert.equal(calls,0);
+ card._statsSelection={period:'day',date:'2026-10-26'};await card._loadEnergyTotals();assert.equal(calls,1);
+ assert.equal(statisticsValues(card,'day','2026-10-26').solar_today,null);assert.match(card._statistics(),/Energy totals unavailable/);
+});
+
+test('Month and Year production widgets load measured totals without changing saved configuration',async()=>{
+ const card=new NavigationCard(fixture({solar_today:state(999,'kWh')},{},{config_entry:'plant'})),requests=[];
+ card._hass.callWS=async request=>{requests.push(request);if(request.period==='lifetime')return {series:[{key:'solar_energy',unit:'kWh',points:[{time:Date.parse('2026-01-01T00:00:00Z'),value:12}]}]};const points=['year','lifetime'].includes(request.period)?[{time:Date.parse('2026-09-30T23:00:00Z'),value:12}]:Array.from({length:27},(_,index)=>({time:Date.parse(`2026-10-${String(index+1).padStart(2,'0')}T00:00:00${index<25?'+01:00':'Z'}`),value:1}));return {series:[{key:'solar_energy',unit:'kWh',points}]};};
+ const widget={outerHTML:''};card.shadowRoot={querySelector:selector=>selector==='.widget-energy_produced'?widget:null,querySelectorAll:()=>[]};
+ card._loadSummaryEnergyTotals();await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(requests.map(request=>request.period),['month','year','lifetime']);assert.match(widget.outerHTML,/12 kWh/);
+ const ctx=card._detailContext();assert.equal(ctx.config.energy_periods.month['2026-10-01'].solar_today,27);assert.equal(ctx.config.energy_periods.year['2026-01-01'].solar_today,12);
+ assert.equal(card._config.energy_periods,undefined);card._loadSummaryEnergyTotals();assert.equal(requests.length,3);
+});
+
+test('Sankey removes charger consumption from native inclusive Home without altering live Home tiles',()=>{
+ const card=new NavigationCard(fixture({home_today:state(71.44,'kWh',{data_source:'modbus'}),ac_today:state(24.82,'kWh'),dc_today:state(0,'kWh')}));
+ assert.ok(Math.abs(card._statisticsCard()._value('home_today','energy')-46.62)<1e-8);assert.equal(card._value('home_today','energy'),71.44);
+ card._state('ac_today').state='unavailable';assert.equal(card._statisticsCard()._value('home_today','energy'),null);
+});
+
 test('owner actions require the exact bound backend and preserve IDs across an uncertain retry',async()=>{
  const control={live_writes_locked:false,control_api_version:1,config_entry_id:'owned',capabilities:{native_mode:{available:true}},operation:{phase:'idle'}};
  const card=new NavigationCard(fixture({control_status:state('idle','',control)},{},{config_entry:'owned'}));

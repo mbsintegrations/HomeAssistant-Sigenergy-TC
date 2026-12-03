@@ -1,5 +1,11 @@
 # Release validation
 
+## 0.2.15 Beta
+
+659 backend tests and 464 frontend tests pass, with Ruff. New tests exercise the historical totals loader across all five ranges, local calendar/DST/leap boundaries, configured week starts, energy units and signs, incomplete and duplicate buckets, forecast rejection, exclusive range ends, Recorder baselines, Home/charger separation, coalescing, connection isolation, summary tiles and late date responses. Captured read-only live reports independently reconcile Day, Week, Month, Year and Lifetime values; current reports are distinct timed snapshots rather than forced equal totals. See the [release notes](release-0.2.15.md).
+
+Isolated HA Test on minimum Core 2026.10.1 loaded 0.2.15 with only its synthetic entry enabled and live writes locked. The new totals module returned HTTP 200, native Recorder accepted the cumulative-change/kWh query, and the synthetic history route refused real Cloud access. Chrome exercised historical Day, Week, Month, Year and Lifetime, automatic production tiles, date changes and expanded details with synthetic buckets at desktop, 1024 × 768 tablet and 412 × 915 CSS-pixel phone widths. Totals and links remained usable; the phone dialog scrolled to its last controls without horizontal overflow. The real plant entry stayed disabled. The temporary fixture was removed, the synthetic entry disabled again and Test stopped. Production HA was read-only throughout; no plant commands were sent.
+
 ## 0.2.14 Beta
 
 659 backend tests and 449 frontend tests pass, with Ruff. The installed sigenergy-cloud 0.1.8 client is exercised through synthetic HTTP for authentication and reads in all five regions, including matching endpoint/header context. Setup/options/reauthentication preserve region codes and sibling settings; changing region in reauthentication still requires the same plant. Control-session binding includes AUS and existing duration limits remain enforced. See the [release notes](release-0.2.14.md).
