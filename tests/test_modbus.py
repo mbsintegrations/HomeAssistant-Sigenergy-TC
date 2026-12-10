@@ -8,6 +8,7 @@ from pymodbus.client import AsyncModbusTcpClient
 from custom_components.sigen_hybrid.core.errors import ConfirmationError, SafetyError, TransportError
 from custom_components.sigen_hybrid.core.modbus import ModbusTransport
 from custom_components.sigen_hybrid.core.registers import (
+    DETAIL_BLOCKS,
     ENERGY_REGISTERS,
     READ_REGISTERS,
     WRITE_REGISTERS,
@@ -176,6 +177,12 @@ async def test_snapshot_groups_only_adjacent_allowlisted_registers_and_records_r
         for offset, word in enumerate(reg.encode(value)):
             words[(reg.holding, reg.address + offset)] = word
             allowed.add((reg.holding, reg.address + offset))
+    # Optional plant monitoring blocks are documented read-only addresses too.
+    for device, address, fields in DETAIL_BLOCKS:
+        if device == "plant":
+            for offset in range(sum(reg.count for _, reg in fields)):
+                words[(False, address + offset)] = 0
+                allowed.add((False, address + offset))
 
     class Reader:
         calls = []
@@ -201,11 +208,11 @@ async def test_snapshot_groups_only_adjacent_allowlisted_registers_and_records_r
     transport = ModbusTransport(client, read_only=True)
     snapshot = await transport.snapshot()
     assert snapshot.soc == 50 and snapshot.capacity_kwh == 36
-    assert len(client.calls) == 14
+    assert len(client.calls) == 19  # 14 control/energy blocks + 5 plant monitoring blocks
     assert snapshot.energy == {key: 123.45 for key in ENERGY_REGISTERS}
     requested = {
         (holding, call["address"] + offset) for holding, call in client.calls for offset in range(call["count"])
     }
     assert requested == allowed
-    assert transport.trace["read_requests"] == 14 and transport.trace["snapshots"] == 1
+    assert transport.trace["read_requests"] == 19 and transport.trace["snapshots"] == 1
     assert transport.trace["errors"] == 0 and transport.trace["write_requests"] == 0
