@@ -125,7 +125,7 @@ class SigenCoordinator(DataUpdateCoordinator):
         return {
             "modbus": {
                 "observed_at": local.observed_at.isoformat() if local else None,
-                "values": {**vars(local), **local.energy, **local.chargers, "grid_status": ("On Grid" if local.on_grid else "Off Grid")}
+                "values": {**vars(local), **local.energy, **local.chargers, **local.details, "grid_status": ("On Grid" if local.on_grid else "Off Grid")}
                 if local
                 else {},
             },

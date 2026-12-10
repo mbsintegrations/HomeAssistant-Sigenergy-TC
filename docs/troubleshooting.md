@@ -69,3 +69,14 @@ Version 0.2.11 reconnects a disconnected client before the next read, with at le
 ## AU/NZ Cloud sign-in fails when APAC was selected
 
 Versions through 0.2.13 did not offer the separate AUS region. Update to 0.2.14 or later, restart HA and select **Australia / New Zealand (AU/NZ)** in **Configure → Configure Cloud**. APAC targets a different server and is not automatically changed by the update. Keep the existing integration entry and dashboards. See the [region correction steps](installation.md#cloud-region-selection).
+
+## Moving from Sigenergy Local Modbus
+
+Running TC and Sigenergy Local Modbus against the same plant makes both share one Modbus server, which can cause timeouts and mixed-up replies. From 0.2.16, TC covers that integration's everyday monitoring sensors (PV strings, temperatures, battery health, alarms and DC charging session details). To move:
+
+1. Update to 0.2.16 and restart once while the other integration is still enabled. TC stores the charger and inverter unit IDs it learns from it.
+2. Point dashboards and automations at the TC sensors. Lifetime energy sensors read the same plant counters, so values match.
+3. In **Settings → Dashboards → Energy**, select TC's grid, solar and battery total sensors. Earlier history stays recorded under the old sensors.
+4. Disable the other integration first, check TC's readings for a few days, then remove it.
+
+Charger start/stop and DC power limits written through local Modbus are not part of TC; TC's Cloud charger controls remain available.

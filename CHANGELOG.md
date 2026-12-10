@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.16 — Public Beta
+
+- Add read-only Modbus monitoring sensors: PV1/PV2 string voltage, current and power, inverter internal temperature, battery state of health and average cell temperature, plant/inverter/AC charger alarm summaries, and DC charger session details (vehicle voltage and SoC, charging current, session energy and duration).
+- Each optional block is read separately on the existing paced connection. A rejected or unsupported block never affects power, SoC, energy counters or control. No new write registers.
+- Keep charger and inverter unit IDs learned from an existing Sigenergy Local Modbus configuration, so TC keeps charger and detail readings after that integration is disabled or removed. The local-control inverter setting is never changed by this.
+- The TC card discovers the new PV string, temperature and health sensors automatically.
+
+See the [0.2.16 release notes](docs/release-0.2.16.md).
+
 ## 0.2.15 — Public Beta
 
 - Load historical Energy statistics for Day, Week, Month, Year and Lifetime, plus Month/Year production tiles and a Cloud Lifetime fallback.

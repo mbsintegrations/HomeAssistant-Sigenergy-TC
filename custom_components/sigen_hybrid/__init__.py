@@ -219,10 +219,15 @@ async def async_setup_entry(hass, entry):
     competing = any(e.state is ConfigEntryState.LOADED for e in hass.config_entries.async_entries("sigen"))
     if enabled["modbus"] and (not competing or entry.data.get("shared_read_only") or entry.data.get("allow_shared_writes")) and entry.data.get("host"):
         client = AsyncModbusTcpClient(entry.data["host"], port=entry.data["port"], timeout=5, retries=0)
-        from .core.chargers import configured_units
+        from .core.chargers import configured_units, monitoring_inverter_unit, units_to_persist
         peers = [e.data for e in hass.config_entries.async_entries("sigen") if e.disabled_by is None]
+        charger_units = configured_units(entry.data, peers)
+        inverter_unit = monitoring_inverter_unit(entry.data, peers)
+        if learned := units_to_persist(entry.data, charger_units, inverter_unit):
+            # Before the update listener exists, so this cannot trigger a reload.
+            hass.config_entries.async_update_entry(entry, data={**entry.data, **learned})
         local = ModbusTransport(client, read_only=entry.data.get("shared_read_only", False),
-                                charger_units=configured_units(entry.data, peers))
+                                charger_units=charger_units, inverter_unit=inverter_unit)
         try:
             await client.connect()
         except Exception:

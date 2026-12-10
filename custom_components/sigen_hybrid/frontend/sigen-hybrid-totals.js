@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Measured energy buckets only. Never integrate power or sum resetting counters.
  */
-import { dateAt, periodRange, shiftDate } from './sigen-hybrid-charts.js?v=0.2.15';
+import { dateAt, periodRange, shiftDate } from './sigen-hybrid-charts.js?v=0.2.16';
 
 export const ENERGY_COUNTERS=Object.freeze({solar_today:'solar_lifetime',home_today:'home_lifetime',battery_charge_today:'battery_charge_lifetime',battery_discharge_today:'battery_discharge_lifetime',grid_import_today:'grid_import_lifetime',grid_export_today:'grid_export_lifetime',ac_today:'ac_plant_lifetime',dc_today:'dc_plant_lifetime',dc_discharge_today:'dc_discharge_lifetime'});
 const CLOUD_KEYS={solar_today:'solar_energy',home_today:'home_energy',battery_charge_today:'battery_charge_energy',battery_discharge_today:'battery_discharge_energy',grid_import_today:'grid_import_energy',grid_export_today:'grid_export_energy',ac_today:'ac_energy',dc_today:'dc_charge_energy',dc_discharge_today:'dc_discharge_energy'};
