@@ -9,7 +9,12 @@ import voluptuous as vol
 
 from custom_components.sigen_hybrid.const import CLOUD_REGIONS
 from custom_components.sigen_hybrid.core.connections import enabled_connections
-from custom_components.sigen_hybrid.core.errors import AuthenticationError, CloudLoginFailure, TransportError
+from custom_components.sigen_hybrid.core.errors import (
+    AuthenticationError,
+    CloudLoginFailure,
+    TransportError,
+    VerificationRequired,
+)
 from custom_components.sigen_hybrid.core.models import SafetyLimits
 
 
@@ -28,6 +33,9 @@ class FlowDouble:
 
     def async_create_entry(self, **kwargs):
         return {"type": "create_entry", **kwargs}
+
+    def async_abort(self, **kwargs):
+        return {"type": "abort", **kwargs}
 
 
 class SelectorDouble:
@@ -57,7 +65,7 @@ class SelectorDouble:
         return lambda *args, **kwargs: args[0] if args else kwargs
 
 
-async def discovered_station(hass, credentials):
+async def discovered_station(hass, credentials, **kwargs):
     return "discovered-station"
 
 
@@ -72,7 +80,7 @@ def wizard(login=discovered_station, *, options=False):
     helpers = [
         node
         for node in tree.body
-        if isinstance(node, ast.FunctionDef)
+        if isinstance(node, ast.FunctionDef) or isinstance(node, ast.AsyncFunctionDef) and node.name == "cloud_verification_step"
     ]
     module = ast.Module(body=[*helpers, target], type_ignores=[])
     scope = {
@@ -82,6 +90,8 @@ def wizard(login=discovered_station, *, options=False):
         "AuthenticationError": AuthenticationError,
         "TransportError": TransportError,
         "CloudLoginFailure": CloudLoginFailure,
+        "VerificationRequired": VerificationRequired,
+        "update_cloud_notification": lambda *args: None,
         "SafetyLimits": SafetyLimits,
         "DOMAIN": "sigen_hybrid",
         "CLOUD_REGIONS": CLOUD_REGIONS,
@@ -100,6 +110,72 @@ def wizard(login=discovered_station, *, options=False):
     flow = scope["OptionsFlow" if options else "ConfigFlow"]()
     flow.hass = SimpleNamespace()
     return flow
+
+
+@pytest.mark.parametrize("options", [False, True])
+async def test_setup_and_options_complete_email_verification_without_saving_code(options):
+    calls = []
+
+    async def login(hass, credentials, **kwargs):
+        calls.append("password")
+        assert kwargs == {"reauthenticate": True}
+        raise VerificationRequired("Email code required")
+
+    async def verify(hass, credentials, code):
+        calls.append("code")
+        assert code == "123456" and credentials["region"] == "aus"
+        return "42"
+
+    flow = wizard(login, options=options)
+    if options:
+        flow.config_entry = SimpleNamespace(data={"cloud_only": True}, options={"cloud": {"station_id": "42"},
+                                                                               "dashboard": {"preset": "flow"}})
+        start, complete = flow.async_step_cloud, flow.async_step_cloud_code
+    else:
+        await flow.async_step_cloud_only()
+        start, complete = flow.async_step_wizard_cloud, flow.async_step_wizard_cloud_code
+    start.__func__.__globals__["async_complete_cloud_verification"] = verify
+    result = await start({"enable": True, "region": "aus", "username": "owner@example.invalid",
+                          "password": "fixture-password", "unofficial_opt_in": True})
+    assert result["step_id"] == ("cloud_code" if options else "wizard_cloud_code")
+    assert "fixture-password" not in str(result) and calls == ["password"]
+    result = await complete({"verification_code": "123456"})
+    saved = result["data"] if options else flow._pending_options
+    assert saved["cloud"]["station_id"] == "42" and saved["cloud"]["region"] == "aus"
+    assert "123456" not in str(saved) and flow._cloud_verification_credentials is None
+    assert calls == ["password", "code"]
+    if options:
+        assert saved["dashboard"] == {"preset": "flow"}
+
+
+@pytest.mark.parametrize("options", [False, True])
+async def test_setup_verification_error_and_restart_never_resend_automatically(options):
+    calls = []
+
+    async def login(*args, **kwargs):
+        calls.append("password")
+        raise VerificationRequired("Email code required")
+
+    async def verify(*args, **kwargs):
+        calls.append("code")
+        raise AuthenticationError("Expired")
+
+    flow = wizard(login, options=options)
+    if options:
+        flow.config_entry = SimpleNamespace(data={"cloud_only": True}, options={})
+        start, complete = flow.async_step_cloud, flow.async_step_cloud_code
+    else:
+        await flow.async_step_cloud_only()
+        start, complete = flow.async_step_wizard_cloud, flow.async_step_wizard_cloud_code
+    start.__func__.__globals__["async_complete_cloud_verification"] = verify
+    await start({"enable": True, "region": "eu", "username": "owner@example.invalid",
+                 "password": "fixture-password", "unofficial_opt_in": True})
+    result = await complete({"verification_code": "123456"})
+    assert result["errors"] == {"base": "invalid_verification_code"}
+    assert calls == ["password", "code"]
+    result = await complete({"restart_sign_in": True})
+    assert result["step_id"] == ("cloud" if options else "wizard_cloud")
+    assert calls == ["password", "code"] and flow._cloud_verification_credentials is None
 
 
 @pytest.mark.asyncio
@@ -293,7 +369,7 @@ async def test_changing_legacy_safety_limits_does_not_silently_enable_control():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("error,key", [(AuthenticationError, "invalid_auth"), (TransportError, "cannot_connect")])
 async def test_cloud_login_error_does_not_save_credentials_or_echo_response(error, key):
-    async def fail(hass, credentials):
+    async def fail(hass, credentials, **kwargs):
         raise error("PRIVATE RESPONSE")
 
     flow = wizard(fail)
@@ -331,7 +407,7 @@ async def test_cloud_options_discovers_identity_without_manual_id():
 async def test_region_selection_routes_setup_and_options_without_losing_siblings(region, options):
     calls = []
 
-    async def login(hass, credentials):
+    async def login(hass, credentials, **kwargs):
         calls.append(credentials)
         return "42"
 
@@ -364,7 +440,7 @@ async def test_region_selection_routes_setup_and_options_without_losing_siblings
 @pytest.mark.asyncio
 @pytest.mark.parametrize("reason", ["invalid_auth", "cannot_connect", "no_cloud_plant", "cloud_login_failed"])
 async def test_cloud_form_preserves_specific_safe_failure_reason(reason):
-    async def fail(hass, credentials):
+    async def fail(hass, credentials, **kwargs):
         raise CloudLoginFailure(reason)
 
     flow = wizard(fail)

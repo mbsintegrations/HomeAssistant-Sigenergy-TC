@@ -23,6 +23,10 @@ class AuthenticationError(SigenError):
     """Reauthentication is required."""
 
 
+class VerificationRequired(AuthenticationError):
+    """An email challenge is pending. Challenge data stays on the account gate."""
+
+
 class CapabilityError(SigenError):
     """Requested feature is not available or approved."""
 

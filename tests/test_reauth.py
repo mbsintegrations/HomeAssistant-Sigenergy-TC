@@ -9,7 +9,12 @@ import pytest
 import voluptuous as vol
 
 from custom_components.sigen_hybrid.const import CLOUD_REGIONS
-from custom_components.sigen_hybrid.core.errors import AuthenticationError, CloudLoginFailure, TransportError
+from custom_components.sigen_hybrid.core.errors import (
+    AuthenticationError,
+    CloudLoginFailure,
+    TransportError,
+    VerificationRequired,
+)
 
 
 def flow_fixture(login):
@@ -18,7 +23,7 @@ def flow_fixture(login):
     methods = [
         node
         for node in flow.body
-        if isinstance(node, ast.AsyncFunctionDef) and node.name in {"async_step_reauth", "async_step_reauth_confirm"}
+        if isinstance(node, ast.AsyncFunctionDef) and node.name in {"async_step_reauth", "async_step_reauth_confirm", "async_step_reauth_code"}
     ]
     helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in {"cloud_credentials", "cloud_region_selector"}]
     wrapper = ast.ClassDef(name="ReauthFlow", bases=[], keywords=[], body=methods, decorator_list=[], type_params=[])
@@ -29,6 +34,8 @@ def flow_fixture(login):
         "CloudLoginFailure": CloudLoginFailure,
         "AuthenticationError": AuthenticationError,
         "TransportError": TransportError,
+        "VerificationRequired": VerificationRequired,
+        "update_cloud_notification": lambda *args: None,
         "selector": SimpleNamespace(
             TextSelector=lambda config: str,
             TextSelectorConfig=lambda **kwargs: kwargs,
@@ -46,6 +53,9 @@ def flow_fixture(login):
         scope,
     )
     instance = scope["ReauthFlow"]()
+    async def client(*args, **kwargs):
+        return SimpleNamespace(request_gate=SimpleNamespace(challenge=None))
+    scope["async_create_cloud_client"] = client
     entry = SimpleNamespace(
         entry_id="preserved-entry",
         unique_id="preserved-identity",
@@ -72,12 +82,14 @@ def flow_fixture(login):
 
 async def test_successful_reauth_preserves_plant_identity_and_all_other_options():
     calls = []
+    notices = []
 
     async def login(hass, credentials, **kwargs):
         calls.append((credentials, kwargs))
         return "42"
 
     flow, entry = flow_fixture(login)
+    flow.async_step_reauth_confirm.__func__.__globals__["update_cloud_notification"] = lambda *args: notices.append(args[-1])
     before = copy.deepcopy(entry.options)
     result = await flow.async_step_reauth_confirm({"password": "new-fixture-password"})
     assert result["type"] == "updated" and result["target"] is entry
@@ -85,6 +97,7 @@ async def test_successful_reauth_preserves_plant_identity_and_all_other_options(
     assert calls[0][1] == {"reauthenticate": True}
     assert entry.entry_id == "preserved-entry" and entry.unique_id == "preserved-identity"
     assert entry.options == before  # Actual mutation is delegated to HA's native helper.
+    assert notices == [None]
 
 
 async def test_different_station_is_rejected_without_retargeting_the_existing_entry():
@@ -161,3 +174,51 @@ async def test_region_change_in_reauth_cannot_retarget_a_different_plant():
     result = await flow.async_step_reauth_confirm({"password": "synthetic", "region": "aus"})
     assert result["errors"] == {"base": "wrong_account"}
     assert entry.options == before
+
+
+async def test_email_challenge_opens_native_code_step_and_preserves_every_option():
+    calls = []
+
+    async def login(*args, **kwargs):
+        raise VerificationRequired("Email verification required")
+
+    async def verify(hass, credentials, code):
+        calls.append((credentials, code))
+        return "42"
+
+    flow, entry = flow_fixture(login)
+    before = copy.deepcopy(entry.options)
+    flow.async_step_reauth_code.__func__.__globals__["async_complete_cloud_verification"] = verify
+    result = await flow.async_step_reauth_confirm({"password": "new-fixture-password"})
+    assert result["step_id"] == "reauth_code" and "new-fixture-password" not in str(result)
+    result = await flow.async_step_reauth_code({"verification_code": "123456"})
+    assert result["type"] == "updated" and result["target"] is entry
+    assert result["options"]["cloud"]["password"] == "new-fixture-password"
+    assert result["options"]["forecast"] == before["forecast"]
+    assert result["options"]["safety"] == before["safety"]
+    assert "123456" not in str(result) and flow._reauth_credentials is None
+    assert len(calls) == 1 and calls[0][1] == "123456"
+
+
+async def test_invalid_or_expired_code_never_restarts_password_sign_in():
+    calls = []
+
+    async def login(*args, **kwargs):
+        calls.append("password")
+        raise VerificationRequired("Email verification required")
+
+    async def verify(*args, **kwargs):
+        calls.append("code")
+        raise AuthenticationError("Expired")
+
+    flow, entry = flow_fixture(login)
+    flow.async_step_reauth_code.__func__.__globals__["async_complete_cloud_verification"] = verify
+    await flow.async_step_reauth_confirm({"password": "new-fixture-password"})
+    malformed = await flow.async_step_reauth_code({"verification_code": "bad"})
+    assert malformed["errors"] == {"base": "invalid_verification_code"}
+    result = await flow.async_step_reauth_code({"verification_code": "123456"})
+    assert result["errors"] == {"base": "invalid_verification_code"}
+    assert calls == ["password", "code"]
+    assert entry.options["cloud"]["password"] == "old-fixture-password"
+    result = await flow.async_step_reauth_code({"restart_sign_in": True})
+    assert result["step_id"] == "reauth_confirm" and calls == ["password", "code"]

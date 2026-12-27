@@ -12,7 +12,7 @@ Sigenergy TC is now included in the default catalogue. On **Home Assistant 2026.
 
 1. Open **Settings → Marketplace**. On first use, review and accept its community-content notice.
 2. Search for **Sigenergy TC**, then open **Sigenergy TC (Total Control)**. Use the **Integrations** filter if needed.
-3. Select **Install**, review the offered version (**0.2.16**), and confirm.
+3. Select **Install**, review the offered version (**0.2.17**), and confirm.
 4. **Restart Home Assistant** before continuing. For subsequent updates this loads the new integration code; refreshing a browser alone does not.
 5. Open **Settings → Devices & services → Add integration**, search for **Sigenergy TC**, and complete its wizard if setup did not open automatically.
 6. Choose Modbus, Cloud, or both; enter your own connection details. Select any already configured forecast sources, then review control permissions before finishing.
@@ -31,8 +31,8 @@ Your Marketplace/HACS account is separate from the plant's mySigen login. There 
 
 ## Manual installation
 
-1. Download `sigenergy-tc-0.2.16.zip` and `SHA256SUMS.txt` from the [0.2.16 Beta release](https://github.com/mbsintegrations/HomeAssistant-Sigenergy-TC/releases/tag/0.2.16).
-2. Check the download with `sha256sum -c SHA256SUMS.txt` from the download directory. On Windows, use `Get-FileHash -Algorithm SHA256 .\sigenergy-tc-0.2.16.zip` and compare it with the value in `SHA256SUMS.txt`.
+1. Download `sigenergy-tc-0.2.17.zip` and `SHA256SUMS.txt` from the [0.2.17 Beta release](https://github.com/mbsintegrations/HomeAssistant-Sigenergy-TC/releases/tag/0.2.17).
+2. Check the download with `sha256sum -c SHA256SUMS.txt` from the download directory. On Windows, use `Get-FileHash -Algorithm SHA256 .\sigenergy-tc-0.2.17.zip` and compare it with the value in `SHA256SUMS.txt`.
 3. Extract the archive. Copy its `custom_components/sigen_hybrid` directory into Home Assistant's configuration directory so that `config/custom_components/sigen_hybrid/manifest.json` exists. For an upgrade, back up the old component folder and replace it as a unit to avoid stale files.
 4. Restart HA. On a fresh install, open **Settings → Devices & services → Add integration → Sigenergy TC**. For an upgrade, keep the existing entry and reopen the dashboard.
 
@@ -45,6 +45,16 @@ Your Marketplace/HACS account is separate from the plant's mySigen login. There 
 The primary inverter unit ID is a typed number box. New setup defaults to **Use plant power limits automatically**: current verified device/plant limits bound commands; no arbitrary 3 kW cap is imposed. Untick it only to enter optional custom lower caps on the next screen. If actual limits cannot be verified, commands requiring them stay unavailable; an unlimited marker is not a device rating. Existing explicit custom caps are preserved by upgrades and can be changed through Configure > Owner limits.
 
 The wizard also exposes owner control enablement and SOC limits. Existing installations are not silently enabled by an upgrade. Modbus-only mode supports explicitly enabled local battery controls and owner limits, with HA-managed timing. Native operating-mode/profile switching and gateway/charger controls require Cloud. No hardware write is required to finish setup.
+
+### Cloud sign-in and email verification
+
+Use your own mySigen account and its correct region. TC supports Sigenergy's email-code challenge in initial setup, Configure Cloud, and native HA reauthentication. When **Verify mySigen Cloud sign-in** appears, enter the newest six-digit code from Sigenergy's email directly in HA and submit. Do not send the code to a developer or post it on GitHub.
+
+For an existing connection, a rejected sign-in creates **Needs attention** under **Settings → Devices & services → Sigenergy TC**. Select **Reconfigure** there. HA may first ask for the password/region; the code screen appears only when Sigenergy requests it. On a phone, use the same path in the Companion App.
+
+A rejected or expired code does not resend an email automatically. Choose **Restart sign-in to request a new code**, submit, then complete the password step once. If HA restarts while a code is pending, the challenge is deliberately discarded and you must start a fresh sign-in. Keep the existing integration entry and dashboards.
+
+Successful sessions and refresh tokens are stored privately in HA so ordinary restarts can reconnect without a new password login. Codes are not saved. Protect HA backups and never attach Cloud session storage to a support request. The Cloud alert clears after successful sign-in; a subsequent provider outage has its own connection message. Configured Modbus monitoring remains independent.
 
 ### Cloud region selection
 

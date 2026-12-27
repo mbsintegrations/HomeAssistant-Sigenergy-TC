@@ -114,6 +114,22 @@
           "max_charge_kw": "Custom charge cap (kW)",
           "max_discharge_kw": "Custom discharge cap (kW)"
         }
+      },
+      "reauth_code": {
+        "title": "Verify mySigen Cloud sign-in",
+        "description": "Sigenergy has requested email verification. Enter the six-digit code from its email. TC does not automatically request another code. If it has expired, select Restart sign-in and submit to return to the password step. Your existing plant and settings are preserved.",
+        "data": {
+          "verification_code": "Email verification code",
+          "restart_sign_in": "Restart sign-in to request a new code"
+        }
+      },
+      "wizard_cloud_code": {
+        "title": "Verify mySigen Cloud sign-in",
+        "description": "Sigenergy has requested email verification. Enter the six-digit code from its email. TC does not automatically request another code. If it has expired, select Restart sign-in and submit to return to the password step. Your existing plant and settings are preserved.",
+        "data": {
+          "verification_code": "Email verification code",
+          "restart_sign_in": "Restart sign-in to request a new code"
+        }
       }
     },
     "error": {
@@ -132,7 +148,8 @@
       "cloud_setup_required": "Configure Cloud first.",
       "wrong_account": "This account returned a different plant. Your existing plant has not been changed.",
       "invalid_safety_limits": "Reserve must be below the ceiling; power values must be finite and positive.",
-      "invalid_inverter_unit": "Enter a whole inverter unit ID from 1 to 246."
+      "invalid_inverter_unit": "Enter a whole inverter unit ID from 1 to 246.",
+      "invalid_verification_code": "The code is invalid, rejected, or expired. Check the latest email, or select Restart sign-in. No new code is requested automatically."
     },
     "abort": {
       "already_configured": "This plant or demo is already configured.",
@@ -259,6 +276,14 @@
           "replace_existing": "Replace the existing card in this menu",
           "shell_supported": "My custom menu supports embedded Home Assistant cards"
         }
+      },
+      "cloud_code": {
+        "title": "Verify mySigen Cloud sign-in",
+        "description": "Sigenergy has requested email verification. Enter the six-digit code from its email. TC does not automatically request another code. If it has expired, select Restart sign-in and submit to return to the password step. Your existing plant and settings are preserved.",
+        "data": {
+          "verification_code": "Email verification code",
+          "restart_sign_in": "Restart sign-in to request a new code"
+        }
       }
     },
     "error": {
@@ -274,7 +299,8 @@
       "modbus_setup_required": "Configure Modbus first.",
       "cloud_setup_required": "Configure Cloud first.",
       "invalid_inverter_unit": "Enter a whole inverter unit ID from 1 to 246.",
-      "placement_changed": "The destination changed or a required confirmation is missing. Check the selection; reopen Add to dashboard if someone edited it."
+      "placement_changed": "The destination changed or a required confirmation is missing. Check the selection; reopen Add to dashboard if someone edited it.",
+      "invalid_verification_code": "The code is invalid, rejected, or expired. Check the latest email, or select Restart sign-in. No new code is requested automatically."
     },
     "abort": {
       "forecast_provider_missing": "{provider_name} is not configured and loaded. {instructions}\n\n[Installation guide]({install_url})\n\nAfter setup, reopen Sigenergy TC options and select the provider again.",
@@ -284,7 +310,8 @@
       "dashboard_added": "Sigenergy TC was added to the selected dashboard destination.",
       "placement_admin_required": "Sign in as a Home Assistant administrator to add dashboard cards.",
       "placement_no_dashboard": "No editable dashboard was found. Create or take control of a dashboard in Home Assistant first.",
-      "placement_save_failed": "Placement could not be verified. Inspect the destination before retrying. The rollback copy is stored in Home Assistant."
+      "placement_save_failed": "Placement could not be verified. Inspect the destination before retrying. The rollback copy is stored in Home Assistant.",
+      "reauth_wrong_account": "This account returned a different plant. Your existing plant and settings were preserved."
     }
   }
 }

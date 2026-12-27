@@ -26,7 +26,7 @@ async def test_cloud_client_initialization_uses_executor_and_shared_session(monk
 
     def client(username, password, **kwargs):
         calls.append((get_ident(), username, password, kwargs))
-        return "client"
+        return SimpleNamespace(_transport=SimpleNamespace())
 
     async def executor(function, *args):
         return await asyncio.to_thread(function, *args)
@@ -54,8 +54,8 @@ async def test_cloud_client_initialization_uses_executor_and_shared_session(monk
     )
     assert result is duplicate
     assert await scope["async_create_cloud_client"](hass, credentials) is result
-    assert result.client == "client" and len(calls) == 1
-    assert len(stores) == 1 and "owner@" not in stores[0] and "fake" not in stores[0]
+    assert result.client is not None and len(calls) == 1
+    assert len(stores) == 2 and all("owner@" not in key and "fake" not in key for key in stores)
     assert calls[0][0] != loop_thread
     assert calls[0][1:3] == ("owner@example.invalid", "fake")
     assert calls[0][3]["region"] == region
@@ -107,7 +107,7 @@ def test_owner_context_preserves_explicit_headers_and_shared_defaults_without_cr
     assert sent["LANG"] == "explicit-language" and "lang" not in sent
     assert sent["client-SERVER"] == "eu" and "client-server" not in sent
     assert sent["AUTH-CLIENT-ID"] == "sigen" and sent["sg-platform"] == "web"
-    assert sent["sg-app-version"] == sent["sg-v"] == "4.1.0"
+    assert sent["sg-app-version"] == sent["sg-v"] == "4.5.0"
     assert not {"sg-bui", "sg-session", "sg-log-id", "sg-ts", "Cookie", "Referer"} & sent.keys()
     assert explicit == {"Authorization": "synthetic-token", "LANG": "explicit-language", "client-SERVER": "eu"}
     assert shared_headers == {"User-Agent": "HA-shared", "X-Shared": "preserved"}

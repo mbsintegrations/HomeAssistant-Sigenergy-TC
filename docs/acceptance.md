@@ -1,5 +1,12 @@
 # Release validation
 
+## 0.2.17 Cloud authentication
+
+Live EU verification accepted a code entered in HA, restored Cloud readings and kept Modbus connected. After a further restart, both sources reconnected using the saved session, with no pending reauthentication flow or Sigenergy failure notification. A stale-alert timing issue observed during that test was corrected and regression-tested before release. No plant commands were issued.
+
+Native setup, options and reauthentication code forms have synthetic success, error, expiry/restart and credential-redaction coverage. These tests do not establish live acceptance for every region or account policy. See the [release notes](release-0.2.17.md).
+
+
 ## 0.2.15 Beta
 
 659 backend tests and 465 frontend tests pass, with Ruff. New tests exercise the historical totals loader across all five ranges, local calendar/DST/leap boundaries, configured week starts, energy units and signs, incomplete and duplicate buckets, forecast rejection, exclusive range ends, Recorder baselines, Home/charger separation, coalescing, connection isolation, summary tiles and late date responses. Captured read-only live reports independently reconcile Day, Week, Month, Year and Lifetime values; current reports are distinct timed snapshots rather than forced equal totals. See the [release notes](release-0.2.15.md).

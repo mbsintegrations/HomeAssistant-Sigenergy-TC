@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from math import isfinite
 
-from .errors import TransportError
+from .errors import TransportError, VerificationRequired
 
 LOGGER = logging.getLogger(__name__)
 
@@ -29,6 +29,8 @@ class CloudRequestGate:
         self.requests = 0
         self.auth_blocked = False
         self.last_failure = None
+        self.challenge = None  # In memory only; never included in status or dump.
+        self.verification_task = None
 
     def dump(self):
         """Store only account cooldown metadata; no response bodies or credentials."""
@@ -117,7 +119,7 @@ class CloudRequestGate:
     @asynccontextmanager
     async def request(self, session, method, url, **kwargs):
         async with self._lock:
-            if self.auth_blocked:
+            if self.auth_blocked and self.verification_task is not asyncio.current_task():
                 raise TransportError("Cloud sign-in requires attention")
             if self.clock() < self._until:
                 raise TransportError("Cloud requests are cooling down")
@@ -135,6 +137,18 @@ class CloudRequestGate:
                     except TypeError, ValueError:
                         payload = {}
                     code = payload.get("code") if isinstance(payload, dict) else None
+                    oauth = str(url).split("?", 1)[0].endswith("/auth/oauth/token")
+                    challenge = payload.get("data") if isinstance(payload, dict) else None
+                    if (oauth and str(code) in {"2001", "11005"}
+                            and isinstance(challenge, dict)
+                            and isinstance(challenge.get("challenge_id"), str)
+                            and 0 < len(challenge["challenge_id"]) <= 512):
+                        lifetime = challenge.get("expires_in", 300)
+                        lifetime = lifetime if type(lifetime) is int and 0 < lifetime <= 3600 else 300
+                        self.challenge = {"id": challenge["challenge_id"], "until": self.clock() + lifetime}
+                        self.pause("authentication_required")
+                        await self._persist()
+                        raise VerificationRequired("Cloud email verification required")
                     message = (
                         str(payload.get("msg", payload.get("message", ""))).lower() if isinstance(payload, dict) else ""
                     )
@@ -148,6 +162,8 @@ class CloudRequestGate:
                         or "too many requests" in message
                         else "authentication_required"
                         if response.status == 401 or str(code) == "401"
+                        or oauth and (str(code) in {"2001", "2002", "2003", "2004", "2010", "2017", "11005", "11006", "11007"}
+                                      or isinstance(payload, dict) and payload.get("error") in {"invalid_grant", "invalid_token", "access_denied"})
                         else "unavailable"
                         if response.status >= 500 or response.status == 403
                         else None
@@ -165,7 +181,8 @@ class CloudRequestGate:
                     # quiet period, rather than after one successful endpoint.
                     if self.clock() - self._until > 3600:
                         self._failures = 0
-                    self.auth_blocked = False
+                    if self.verification_task is None:
+                        self.auth_blocked = False
                     yield response
             except OSError, TimeoutError:
                 self.pause("unavailable")

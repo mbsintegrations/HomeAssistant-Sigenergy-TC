@@ -1,5 +1,16 @@
 # Troubleshooting
 
+## Repeated sign-in emails or an authentication alert
+
+Update to **0.2.17** or later and restart HA. Earlier versions could repeat password sign-in after a verification challenge or failed station-data request. TC now pauses rejected sign-in until you act and reuses its saved authenticated session where accepted by Sigenergy.
+
+Open **Settings → Devices & services → Sigenergy TC → Reconfigure** under **Needs attention**. Enter the newest email code in the HA verification form. A failed or expired code does not automatically request another; use **Restart sign-in** to return to the password step. Do not delete the integration or reset your dashboards.
+
+The sign-in alert clears as soon as verification succeeds; slower optional history/device reads may continue afterward. A Cloud provider/network outage is a different condition and is not proof of an incorrect password. Observe the Cloud indicator and request cooldown rather than repeatedly reloading or signing in. Configured Modbus monitoring continues.
+
+Sigenergy sends the verification email. If emails continue when TC is disabled, review other account sessions/integrations and contact Sigenergy as appropriate. Do not publish email codes, credentials, refresh tokens or private storage files. [Full sign-in instructions](installation.md#cloud-sign-in-and-email-verification).
+
+
 ## Energy totals missing on earlier dates
 
 Update to **0.2.15** or later, restart HA and refresh the browser/tablet or Companion App. Releases through 0.2.14 displayed historical Energy selectors without connecting them to a totals loader. Keep your existing integration and dashboard; do not reset energy baselines or remove the entry.
