@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.17 — Public Beta
+
+- Add native HA email-code verification to setup, Cloud configuration and identity-preserving reauthentication. Stop automatic authentication retries until the owner acts.
+- Persist and refresh Cloud sessions so restarts and failed data reads do not repeatedly start password sign-in. Preserve account pacing and cooldowns.
+- Show actionable Cloud failure notifications, distinguish outages from rejected sign-in, and clear the authentication alert immediately on success. Keep Modbus independent.
+- Update sign-in, recovery, installation and security documentation.
+
+See the [0.2.17 release notes](docs/release-0.2.17.md).
+
 ## 0.2.16 — Public Beta
 
 - Add read-only Modbus monitoring sensors: PV1/PV2 string voltage, current and power, inverter internal temperature, battery state of health and average cell temperature, plant/inverter/AC charger alarm summaries, and DC charger session details (vehicle voltage and SoC, charging current, session energy and duration).

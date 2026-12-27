@@ -13,12 +13,12 @@ CLOUD_OWNER_CONTEXT = {
     "AUTH-CLIENT-ID": "sigen",
     "VERSION": "RELEASE",
     "lang": "en_US",
-    "sg-app-version": "4.1.0",
+    "sg-app-version": "4.5.0",
     "sg-env": "1",
     "sg-pkg": "sigen_app",
     "sg-platform": "web",
     "sg-source": "flutterweb",
-    "sg-v": "4.1.0",
+    "sg-v": "4.5.0",
 }
 
 
@@ -30,6 +30,8 @@ class CloudSession:
             raise ValueError("Unsupported cloud region")
         self._session = session
         self.gate = gate
+        self.device_id = ""
+        self.persist_tokens = None
         self._context = {**CLOUD_OWNER_CONTEXT, "client-server": region} if region is not None else {}
 
     @staticmethod
@@ -59,10 +61,13 @@ class CloudSession:
 def _create_client(username, password, region, session):
     from sigenergy_cloud import SigenergyCloudClient
 
+    from .core.cloud_auth import CloudOAuthSession
     from .core.cloud_requests import SerialCloudTransport
     from .core.owner_devices import OwnerDeviceReads
 
     client = SigenergyCloudClient(username, password, region=region, session=session)
+    client._auth = CloudOAuthSession()
+    client._transport._auth = client._auth
     if hasattr(client, "_transport"):
         client._transport = SerialCloudTransport(client._transport)
     result = OwnerDeviceReads(client)
@@ -99,12 +104,35 @@ async def async_create_cloud_client(hass, credentials, *, reauthenticate=False):
             not reauthenticate
             and state.get("identity") == identity
             and state.get("client") is not None
-            and not (gate.auth_blocked and gate.status["cooldown_seconds"] == 0)
         ):
             return state["client"]
-        if gate.auth_blocked and gate.status["cooldown_seconds"] == 0:
-            gate.auth_blocked = False
         session = CloudSession(async_get_clientsession(hass), region=region, gate=gate)
+        session.device_id = account[:32]
+        token_store = Store(hass, 1, f"{DOMAIN}_cloud_session_{account}")
+
+        async def persist_tokens(tokens):
+            await token_store.async_save({"identity": identity, "access_token": tokens.access_token,
+                                          "refresh_token": tokens.refresh_token, "expires_at": tokens.expires_at})
+
+        session.persist_tokens = persist_tokens
         client = await hass.async_add_executor_job(_create_client, username, credentials["password"], region, session)
+        if not reauthenticate:
+            saved = await token_store.async_load()
+            if (isinstance(saved, dict) and saved.get("identity") == identity
+                    and all(isinstance(saved.get(key), str) and saved[key] for key in ("access_token", "refresh_token"))
+                    and type(saved.get("expires_at")) in (int, float)):
+                from sigenergy_cloud.auth import TokenBundle
+
+                client.client._auth._tokens = TokenBundle(saved["access_token"], saved["refresh_token"], saved["expires_at"])
         state.update(identity=identity, client=client)
         return client
+
+
+async def async_complete_cloud_verification(hass, credentials, code):
+    """Submit one code against the existing in-memory challenge, then read the plant."""
+    from .core.cloud import async_discover_station
+
+    client = await async_create_cloud_client(hass, credentials)
+    upstream = client.client
+    await upstream._auth.verify(upstream._session, upstream.base_url, code)
+    return await async_discover_station(client)

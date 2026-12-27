@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from .cloud_notifications import update_cloud_notification
 from .const import DEFAULT_POLL_SECONDS, DOMAIN
 from .core.connections import capabilities, connection_states, enabled_connections, select_reading
 from .core.control import Controller
@@ -44,6 +45,7 @@ class SigenCoordinator(DataUpdateCoordinator):
         self.cloud_data = {}
         self.cloud_daily_data = {}
         self.cloud_error = None
+        self._cloud_notice = object()
         self._cloud_tasks = set()
         self._cloud_update_lock = asyncio.Lock()
         self._closing = False
@@ -260,6 +262,11 @@ class SigenCoordinator(DataUpdateCoordinator):
                 if gate is not None and gate.auth_blocked:
                     raise AuthenticationError("Cloud sign-in requires attention")
                 self.cloud_error = None
+                # Publish successful authentication/readback immediately; slow
+                # optional history must not leave the old sign-in alert visible.
+                if self._cloud_notice is not None:
+                    update_cloud_notification(self.hass, self.entry, None)
+                    self._cloud_notice = None
                 self._save_read_cache()
                 # Essential readings and device presence must reach the UI
                 # before the slower history/module collection finishes.
@@ -292,6 +299,9 @@ class SigenCoordinator(DataUpdateCoordinator):
         finally:
             self._cloud_tasks.discard(task)
             if not self._closing:
+                if self.cloud_error != self._cloud_notice:
+                    update_cloud_notification(self.hass, self.entry, self.cloud_error)
+                    self._cloud_notice = self.cloud_error
                 self.async_update_listeners()
 
     async def _async_daily_energy(self):

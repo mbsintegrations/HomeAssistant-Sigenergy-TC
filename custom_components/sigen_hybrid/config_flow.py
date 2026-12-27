@@ -7,11 +7,12 @@ from homeassistant import config_entries
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from .cloud_client import async_create_cloud_client
+from .cloud_client import async_complete_cloud_verification, async_create_cloud_client
+from .cloud_notifications import update_cloud_notification
 from .const import CLOUD_REGIONS, DOMAIN
 from .core.cloud import async_discover_station
 from .core.connections import enabled_connections
-from .core.errors import AuthenticationError, CloudLoginFailure, TransportError
+from .core.errors import AuthenticationError, CloudLoginFailure, TransportError, VerificationRequired
 from .core.forecasts import PROVIDERS
 from .core.models import SafetyLimits
 from .forecast import provider_entries
@@ -48,6 +49,33 @@ def cloud_region_selector():
     return selector.SelectSelector(selector.SelectSelectorConfig(
         options=[{"value": code, "label": label} for code, label in CLOUD_REGIONS.items()]
     ))
+
+
+async def cloud_verification_step(flow, step_id, parent_step, user_input):
+    """Return the verified station or a native form; never save the email code."""
+    credentials = getattr(flow, "_cloud_verification_credentials", None)
+    if credentials is None or user_input is not None and user_input.get("restart_sign_in") is True:
+        flow._cloud_verification_credentials = None
+        return await getattr(flow, parent_step)()
+    errors = {}
+    if user_input is not None:
+        code = user_input.get("verification_code", "")
+        if not isinstance(code, str) or len(code) != 6 or not code.isascii() or not code.isdigit():
+            errors["base"] = "invalid_verification_code"
+        else:
+            try:
+                return await async_complete_cloud_verification(flow.hass, credentials, code)
+            except AuthenticationError:
+                errors["base"] = "invalid_verification_code"
+            except TransportError:
+                errors["base"] = "cannot_connect"
+            except CloudLoginFailure as err:
+                errors["base"] = err.reason
+    return flow.async_show_form(step_id=step_id, errors=errors, data_schema=vol.Schema({
+        vol.Optional("verification_code"): selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD, autocomplete="one-time-code")),
+        vol.Optional("restart_sign_in", default=False): bool,
+    }))
 
 
 def number_box(low, high, *, step="any", unit=None):
@@ -137,6 +165,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_reauth(self, entry_data):
+        cloud = self._get_reauth_entry().options.get("cloud", {})
+        if cloud.get("username") and cloud.get("station_id"):
+            client = await async_create_cloud_client(self.hass, cloud)
+            challenge = client.request_gate.challenge
+            if challenge and client.request_gate.clock() < challenge["until"]:
+                self._reauth_credentials = dict(cloud)
+                return await self.async_step_reauth_code()
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input=None):
@@ -157,12 +192,16 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         errors["base"] = "wrong_account"
                 except CloudLoginFailure as err:
                     errors["base"] = err.reason
+                except VerificationRequired:
+                    self._reauth_credentials = credentials
+                    return await self.async_step_reauth_code()
                 except AuthenticationError:
                     errors["base"] = "invalid_auth"
                 except TransportError:
                     errors["base"] = "cannot_connect"
                 else:
                     if not errors:
+                        update_cloud_notification(self.hass, entry, None)
                         return self.async_update_reload_and_abort(
                             entry, options={**entry.options, "cloud": cloud_credentials(credentials, station)}
                         )
@@ -178,6 +217,43 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 }
             ),
         )
+
+    async def async_step_reauth_code(self, user_input=None):
+        entry = self._get_reauth_entry()
+        credentials = getattr(self, "_reauth_credentials", None)
+        if credentials is None:
+            return await self.async_step_reauth_confirm()
+        errors = {}
+        if user_input is not None:
+            if user_input.get("restart_sign_in") is True:
+                self._reauth_credentials = None
+                return await self.async_step_reauth_confirm()
+            code = user_input.get("verification_code", "")
+            if not isinstance(code, str) or len(code) != 6 or not code.isascii() or not code.isdigit():
+                errors["base"] = "invalid_verification_code"
+            else:
+                try:
+                    station = await async_complete_cloud_verification(self.hass, credentials, code)
+                except AuthenticationError:
+                    errors["base"] = "invalid_verification_code"
+                except TransportError:
+                    errors["base"] = "cannot_connect"
+                except CloudLoginFailure as err:
+                    errors["base"] = err.reason
+                else:
+                    if station != str(entry.options["cloud"]["station_id"]):
+                        errors["base"] = "wrong_account"
+                    else:
+                        self._reauth_credentials = None
+                        update_cloud_notification(self.hass, entry, None)
+                        return self.async_update_reload_and_abort(
+                            entry, options={**entry.options, "cloud": cloud_credentials(credentials, station)}
+                        )
+        return self.async_show_form(step_id="reauth_code", errors=errors, data_schema=vol.Schema({
+            vol.Optional("verification_code"): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD, autocomplete="one-time-code")),
+            vol.Optional("restart_sign_in", default=False): bool,
+        }))
 
     async def async_step_user(self, user_input=None):
         return self.async_show_menu(step_id="user", menu_options=["connections", "demo"])
@@ -402,9 +478,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "cloud_fields_required"
             else:
                 try:
-                    station_id = await async_cloud_login(self.hass, user_input)
+                    station_id = await async_cloud_login(self.hass, user_input, reauthenticate=True)
                 except CloudLoginFailure as err:
                     errors["base"] = err.reason
+                except VerificationRequired:
+                    self._cloud_verification_credentials = dict(user_input)
+                    return await self.async_step_wizard_cloud_code()
                 except AuthenticationError:
                     errors["base"] = "invalid_auth"
                 except TransportError:
@@ -429,6 +508,14 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 }
             ),
         )
+
+    async def async_step_wizard_cloud_code(self, user_input=None):
+        result = await cloud_verification_step(self, "wizard_cloud_code", "async_step_wizard_cloud", user_input)
+        if not isinstance(result, str):
+            return result
+        self._pending_options["cloud"] = cloud_credentials(self._cloud_verification_credentials, result)
+        self._cloud_verification_credentials = None
+        return await self._after_cloud()
 
     async def async_step_dashboard(self, user_input=None):
         if user_input is not None:
@@ -824,9 +911,12 @@ class OptionsFlow(config_entries.OptionsFlow):
                 errors["base"] = "cloud_fields_required"
             else:
                 try:
-                    station_id = await async_cloud_login(self.hass, user_input)
+                    station_id = await async_cloud_login(self.hass, user_input, reauthenticate=True)
                 except CloudLoginFailure as err:
                     errors["base"] = err.reason
+                except VerificationRequired:
+                    self._cloud_verification_credentials = dict(user_input)
+                    return await self.async_step_cloud_code()
                 except AuthenticationError:
                     errors["base"] = "invalid_auth"
                 except TransportError:
@@ -855,6 +945,20 @@ class OptionsFlow(config_entries.OptionsFlow):
                 }
             ),
         )
+
+    async def async_step_cloud_code(self, user_input=None):
+        result = await cloud_verification_step(self, "cloud_code", "async_step_cloud", user_input)
+        if not isinstance(result, str):
+            return result
+        credentials = cloud_credentials(self._cloud_verification_credentials, result)
+        existing_station = self.config_entry.options.get("cloud", {}).get("station_id")
+        if existing_station and str(existing_station) != result:
+            return self.async_abort(reason="reauth_wrong_account")
+        self._cloud_verification_credentials = None
+        switches = enabled_connections(self.config_entry.data, self.config_entry.options)
+        update_cloud_notification(self.hass, self.config_entry, None)
+        return self.async_create_entry(title="", data={**self.config_entry.options, "cloud": credentials,
+                                                     "connections": {**switches, "cloud": True}})
 
     async def async_step_remove_cloud(self, user_input=None):
         switches = enabled_connections(self.config_entry.data, self.config_entry.options)

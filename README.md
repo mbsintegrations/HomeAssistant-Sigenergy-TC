@@ -1,11 +1,12 @@
 # Sigenergy TC — Total Control for Home Assistant
 
-> **Public Beta · 0.2.16**
+> **Public Beta · 0.2.17**
 >
 > Sigenergy TC can change battery operation, EV charging and grid connection. Review the [control and recovery guide](docs/controls-and-recovery.md) before enabling writes.
 
 <p>
   <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=mbsintegrations&amp;repository=HomeAssistant-Sigenergy-TC&amp;category=integration"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Open Sigenergy TC in Marketplace (HACS on older HA)" height="28"></a>
+  <a href="docs/installation.md#manual-installation"><img src="https://img.shields.io/badge/Manual_Installation-Download_ZIP-0078D4?style=for-the-badge" alt="Manual Installation" height="28"></a>
   <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=sigen_hybrid"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Add Sigenergy TC to Home Assistant" height="28"></a>
 </p>
 
@@ -19,10 +20,11 @@ A local-first Home Assistant integration and responsive energy dashboard for Sig
 
 ![Full Sigenergy TC dashboard overview showing the house, live power, forecasts, daily energy, battery SOC and controls](docs/images/desktop-overview.png)
 
-[0.2.16 Beta release notes](docs/release-0.2.16.md) · [Installation and setup](docs/installation.md) · [Manual ZIP installation](docs/installation.md#manual-installation) · [User guide](docs/user-guide.md) · [Validation and acceptance scope](docs/acceptance.md)
+[0.2.17 Beta release notes](docs/release-0.2.17.md) · [Installation and setup](docs/installation.md) · [Manual ZIP installation](docs/installation.md#manual-installation) · [User guide](docs/user-guide.md) · [Validation and acceptance scope](docs/acceptance.md)
 
 ## Features
 
+- Native Home Assistant sign-in alerts and email-code verification during setup, connection changes and reauthentication. Saved Cloud sessions survive restarts; Modbus monitoring continues independently. [Sign-in and email codes](docs/installation.md#cloud-sign-in-and-email-verification).
 - Historical Energy totals for Day, Week, Month, Year and Lifetime, plus automatic Month/Year production tiles. Measured Cloud energy buckets use the existing account budget; verified Recorder cumulative energy provides local fallback. [History and coverage](docs/user-guide.md#historical-energy-totals)
 
 - Read-only Modbus details: PV1/PV2 strings, inverter and battery temperatures, battery health, alarm summaries and DC charging sessions. [Moving from Sigenergy Local Modbus](docs/troubleshooting.md#moving-from-sigenergy-local-modbus)
@@ -46,7 +48,7 @@ Use **Settings → Devices & services → Sigenergy TC → Configure → Add to 
 
 1. Back up Home Assistant and record the plant's existing mySigen settings. Keep the existing integration and automations intact until conflicts have been reviewed.
 2. Open **Settings → Marketplace**, search for **Sigenergy TC** and open **Sigenergy TC (Total Control)**. It is included in the default catalogue; no custom repository is needed.
-3. Select **Install**, review version **0.2.16** and confirm. Restart Home Assistant, then use **Settings → Devices & services → Add integration → Sigenergy TC**.
+3. Select **Install**, review version **0.2.17** and confirm. Restart Home Assistant, then use **Settings → Devices & services → Add integration → Sigenergy TC**.
 4. Choose Modbus, Cloud, or both. Cloud login discovers the plant; no station ID is entered. Configure safety limits and deliberately choose whether to enable control.
 5. Open **Settings → Devices & services → Sigenergy TC → Configure → Add to dashboard**. Choose your existing dashboard and page, or a supported custom-menu destination. For a separate dashboard, new page or individual cards, follow the [illustrated dashboard guide](docs/dashboard-embedding.md#choose-where-to-put-it). No YAML or third-party cards are required for a normal editable HA dashboard.
 

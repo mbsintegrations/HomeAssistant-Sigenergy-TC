@@ -55,7 +55,7 @@ async def async_discover_station(client: Any, *, timeout_seconds: float = 20) ->
             if not station_id or station_id.casefold() == "none":
                 raise CloudLoginFailure("no_cloud_plant")
             return station_id
-        except CloudLoginFailure:
+        except (CloudLoginFailure, AuthenticationError):
             raise
         except SigenergyCloudAuthError as error:
             # This dependency labels all non-200 OAuth HTTP responses as auth

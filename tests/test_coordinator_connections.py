@@ -29,6 +29,7 @@ NOW = datetime(2026, 10, 28, tzinfo=timezone.utc)
 
 async def test_core_and_daily_readings_publish_before_optional_rate_limit():
     events = []
+    notices = []
 
     class PrioritizedCloud:
         client = SimpleNamespace(request_gate=SimpleNamespace(auth_blocked=False, status={"reason": None}))
@@ -38,11 +39,14 @@ async def test_core_and_daily_readings_publish_before_optional_rate_limit():
             return {"mode": "Maximum Self-Powered", "updated_at": NOW.isoformat(), "telemetry": {"pv_kw": 1, "solar_today": None}}
 
         async def refresh(self):
+            assert notices == [None]  # Dismiss before slow optional collection.
             events.append("optional")
             self.client.request_gate.status["reason"] = "rate_limited"
             raise OSError("optional collector failed")
 
     runtime = coordinator(None, PrioritizedCloud())
+    runtime._cloud_notice = "authentication_required"
+    runtime.async_cloud_update.__func__.__globals__["update_cloud_notification"] = lambda *args: notices.append(args[-1])
 
     async def daily():
         assert runtime.notifications == 1
@@ -104,6 +108,7 @@ def coordinator(local=None, cloud=None):
         "enabled_connections": enabled_connections,
         "select_reading": select_reading,
         "AuthenticationError": AuthenticationError,
+        "update_cloud_notification": lambda *args: None,
     }
 
     async def forecast(*args):
@@ -131,6 +136,20 @@ class Local:
         if self.fail:
             raise TimeoutError
         return Snapshot(NOW, 60, 0, 2, 1, -1, 20, 5, 5)
+
+
+async def test_cloud_outage_notifies_once_and_recovery_clears_the_alert():
+    notices = []
+    local, cloud = Local(), Cloud()
+    runtime = coordinator(local, cloud)
+    runtime.async_cloud_update.__func__.__globals__["update_cloud_notification"] = lambda *args: notices.append(args[-1])
+    cloud.fail = True
+    await runtime.async_cloud_update()
+    await runtime.async_cloud_update()
+    assert notices == ["Cloud unavailable or authentication required"]
+    cloud.fail = False
+    await runtime.async_cloud_update()
+    assert notices[-1] is None
 
 
 class Cloud:
